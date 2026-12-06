@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator, field_valida
 from .hypotheses import Hypothesis
 from .store import TemporalFactStore
 from .evidence import assess_evidence
+from .evidence_contract import EvidenceContract
 
 class OutcomeVerdict(str, Enum):
     CONFIRMED = "confirmed"
@@ -30,14 +31,15 @@ class OutcomeAssessment(BaseModel):
 
 def evaluate_outcome(store: TemporalFactStore, hypothesis: Hypothesis, *,
                      outcome_fact_ids: tuple[str, ...], evaluated_at: datetime,
-                     verdict: OutcomeVerdict, rationale: str) -> OutcomeAssessment:
+                     verdict: OutcomeVerdict, rationale: str,
+                     contract: EvidenceContract | None = None) -> OutcomeAssessment:
     """Require valid pre-hypothesis evidence and post-horizon attested outcomes.
 
     The verdict is a reviewer-provided judgement, not model-inferred truth.
     """
     if evaluated_at < hypothesis.horizon_at:
         raise ValueError("cannot evaluate before hypothesis horizon")
-    assessment = assess_evidence(store, hypothesis)
+    assessment = assess_evidence(store, hypothesis, contract=contract)
     if not assessment.valid:
         raise ValueError("hypothesis evidence is incomplete or unavailable at generation time")
     if not outcome_fact_ids:
